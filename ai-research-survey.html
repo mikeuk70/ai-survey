@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Adoption Research Survey</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // REPLACE THIS WITH YOUR GOOGLE APPS SCRIPT URL
+        const SCRIPT_URL = ‘https://script.google.com/macros/s/AKfycbwFsIycVZhNNoq46Vfhmbet-R9ECGxWTlsWE8sERUnq4ItOm9Ro4Dg_S77fCnD10_b5vQ/exec’;
+
+        const AIResearchChatbot = () => {
+            const [messages, setMessages] = useState([]);
+            const [currentQuestion, setCurrentQuestion] = useState(0);
+            const [responses, setResponses] = useState({});
+            const [userInput, setUserInput] = useState('');
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const [surveyComplete, setSurveyComplete] = useState(false);
+            const messagesEndRef = React.useRef(null);
+
+            const scrollToBottom = () => {
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            };
+
+            useEffect(() => {
+                scrollToBottom();
+            }, [messages]);
+
+            const questions = [
+                {
+                    id: 'intro',
+                    text: 'Hi, thanks for taking a few minutes to chat. I would like to understand how you currently use AI in your work, the kinds of tasks you handle, and where you think AI could potentially make things easier. This will help us identify ways to improve workflows and support your needs better. Is that okay with you?',
+                    type: 'consent',
+                    options: ['Yes, happy to help', 'No, not right now']
+                },
+                {
+                    id: 'email',
+                    text: 'Great! Before we start, what is your email address? We will send you a copy of your responses',
+                    type: 'email'
+                },
+                {
+                    id: 'department',
+                    text: 'Which area of the business do you work in?',
+                    type: 'text'
+                },
+                {
+                    id: 'ai_usage',
+                    text: 'Let us start with AI tools. Are you currently using any AI in your role? That could be anything from content generation tools to data analysis platforms.',
+                    type: 'choice',
+                    options: ['Yes', 'No']
+                },
+                {
+                    id: 'ai_examples',
+                    text: 'Could you give me a few examples of how you use them?',
+                    type: 'text',
+                    conditional: (resp) => resp.ai_usage === 'Yes'
+                },
+                {
+                    id: 'ai_frequency',
+                    text: 'How often would you say you use AI: daily, weekly, or just occasionally?',
+                    type: 'choice',
+                    options: ['Daily', 'Weekly', 'Occasionally', 'Rarely'],
+                    conditional: (resp) => resp.ai_usage === 'Yes'
+                },
+                {
+                    id: 'ai_source',
+                    text: 'Are these tools provided by the company, or did you start using them yourself?',
+                    type: 'choice',
+                    options: ['Company provided', 'Self-initiated', 'Both'],
+                    conditional: (resp) => resp.ai_usage === 'Yes'
+                },
+                {
+                    id: 'comfort_level',
+                    text: 'How comfortable would you say you are with using AI tools right now?',
+                    type: 'scale',
+                    scale: ['Not comfortable', 'Somewhat comfortable', 'Comfortable', 'Very comfortable']
+                },
+                {
+                    id: 'skill_level',
+                    text: 'Would you describe yourself as a beginner, intermediate, or advanced user of AI?',
+                    type: 'choice',
+                    options: ['Beginner', 'Intermediate', 'Advanced']
+                },
+                {
+                    id: 'discovery',
+                    text: 'How would you find out about new AI tools which might help you in your role?',
+                    type: 'text'
+                },
+                {
+                    id: 'training_needs',
+                    text: 'Do you feel you have the skills to explore new AI tools on your own, or do you think you need some or more training first?',
+                    type: 'choice',
+                    options: ['Can explore independently', 'Need some training', 'Need significant training']
+                },
+                {
+                    id: 'ai_challenges',
+                    text: 'If you use AI tools, what has been the easiest and hardest part about using AI tools for you?',
+                    type: 'text',
+                    conditional: (resp) => resp.ai_usage === 'Yes'
+                },
+                {
+                    id: 'least_enjoyed',
+                    text: 'Switching gears a bit: what parts of your job do you enjoy the least?',
+                    type: 'text'
+                },
+                {
+                    id: 'why_least_enjoyed',
+                    text: 'Is it because they are repetitive, time-consuming, or just not aligned with your strengths?',
+                    type: 'text'
+                },
+                {
+                    id: 'time_spent_unenjoyable',
+                    text: 'How much time do those activities take up in a typical week?',
+                    type: 'choice',
+                    options: ['Less than 5 hours', '5-10 hours', '10-20 hours', 'More than 20 hours']
+                },
+                {
+                    id: 'daily_tasks',
+                    text: 'If you think about the way your time is spent at work, what tasks take up the majority of your day?',
+                    type: 'text'
+                },
+                {
+                    id: 'task_criticality',
+                    text: 'Are these activities critical to your role, or do they feel more like admin or operational overhead?',
+                    type: 'choice',
+                    options: ['Critical to role', 'Mostly admin/overhead', 'Mixed']
+                },
+                {
+                    id: 'manual_processes',
+                    text: 'Are there particular steps in those processes that feel slower or more manual than they should be?',
+                    type: 'text'
+                },
+                {
+                    id: 'ai_potential',
+                    text: 'Looking ahead, where do you think AI could help you most in your work?',
+                    type: 'text'
+                },
+                {
+                    id: 'ai_benefits',
+                    text: 'Would you want it to save time, improve accuracy, provide insights, or something else?',
+                    type: 'multiple',
+                    options: ['Save time', 'Improve accuracy', 'Provide insights', 'Reduce repetitive work', 'Other']
+                },
+                {
+                    id: 'automation_wish',
+                    text: 'Are there any tasks you wish you could automate entirely?',
+                    type: 'text'
+                },
+                {
+                    id: 'ideal_assistant',
+                    text: 'If you could design your ideal AI assistant for your job, what is the first thing you would want it to do?',
+                    type: 'text'
+                },
+                {
+                    id: 'additional_thoughts',
+                    text: 'That is really useful, thank you for sharing all of that. Before we finish, is there anything about your work or AI that we have not talked about, but you think is important to mention?',
+                    type: 'text'
+                }
+            ];
+
+            useEffect(() => {
+                setMessages([{ type: 'bot', text: questions[0].text }]);
+            }, []);
+
+            const getNextQuestion = (currentIndex, currentResponses) => {
+                for (let i = currentIndex + 1; i < questions.length; i++) {
+                    const question = questions[i];
+                    if (!question.conditional || question.conditional(currentResponses)) {
+                        return i;
+                    }
+                }
+                return -1;
+            };
+
+            const submitToGoogleSheets = async (finalResponses) => {
+                setIsSubmitting(true);
+                
+                try {
+                    const submissionData = {
+                        timestamp: new Date().toISOString(),
+                        email: finalResponses.email || 'Not provided',
+                        department: finalResponses.department || '',
+                        ai_usage: finalResponses.ai_usage || '',
+                        ai_examples: finalResponses.ai_examples || '',
+                        ai_frequency: finalResponses.ai_frequency || '',
+                        ai_source: finalResponses.ai_source || '',
+                        comfort_level: finalResponses.comfort_level || '',
+                        skill_level: finalResponses.skill_level || '',
+                        discovery: finalResponses.discovery || '',
+                        training_needs: finalResponses.training_needs || '',
+                        ai_challenges: finalResponses.ai_challenges || '',
+                        least_enjoyed: finalResponses.least_enjoyed || '',
+                        why_least_enjoyed: finalResponses.why_least_enjoyed || '',
+                        time_spent_unenjoyable: finalResponses.time_spent_unenjoyable || '',
+                        daily_tasks: finalResponses.daily_tasks || '',
+                        task_criticality: finalResponses.task_criticality || '',
+                        manual_processes: finalResponses.manual_processes || '',
+                        ai_potential: finalResponses.ai_potential || '',
+                        ai_benefits: finalResponses.ai_benefits || '',
+                        automation_wish: finalResponses.automation_wish || '',
+                        ideal_assistant: finalResponses.ideal_assistant || '',
+                        additional_thoughts: finalResponses.additional_thoughts || ''
+                    };
+
+                    await fetch(SCRIPT_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(submissionData)
+                    });
+
+                    setSurveyComplete(true);
+                    const confirmEmail = finalResponses.email || 'your email';
+                    setMessages(prev => [...prev, { 
+                        type: 'system', 
+                        text: 'Thank you! Your responses have been recorded. A confirmation email will be sent to ' + confirmEmail + ' shortly.'
+                    }]);
+                    
+                } catch (error) {
+                    console.error('Error:', error);
+                    setMessages(prev => [...prev, { 
+                        type: 'system', 
+                        text: 'There was an issue submitting your responses. Please contact the research team.'
+                    }]);
+                } finally {
+                    setIsSubmitting(false);
+                }
+            };
+
+            const handleResponse = (response) => {
+                const question = questions[currentQuestion];
+                const newResponses = { ...responses, [question.id]: response };
+                setResponses(newResponses);
+
+                setMessages(prev => [...prev, { type: 'user', text: response }]);
+
+                if (question.id === 'intro' && response === 'No, not right now') {
+                    setMessages(prev => [...prev, { 
+                        type: 'bot', 
+                        text: 'No problem! Feel free to come back when you have time. Thank you!' 
+                    }]);
+                    return;
+                }
+
+                const nextIndex = getNextQuestion(currentQuestion, newResponses);
+                
+                if (nextIndex === -1) {
+                    setMessages(prev => [...prev, { 
+                        type: 'bot', 
+                        text: 'Your feedback will help us figure out how AI can best support you and your team.'
+                    }]);
+                    submitToGoogleSheets(newResponses);
+                } else {
+                    setCurrentQuestion(nextIndex);
+                    setTimeout(() => {
+                        setMessages(prev => [...prev, { 
+                            type: 'bot', 
+                            text: questions[nextIndex].text
+                        }]);
+                    }, 500);
+                }
+            };
+
+            const handleTextSubmit = () => {
+                if (userInput.trim()) {
+                    handleResponse(userInput);
+                    setUserInput('');
+                }
+            };
+
+            const question = questions[currentQuestion];
+
+            return (
+                <div className="flex flex-col h-screen max-w-4xl mx-auto bg-gray-50">
+                    <div className="bg-blue-600 text-white p-4 shadow-lg">
+                        <h1 className="text-xl font-bold">AI Adoption Research</h1>
+                        <p className="text-sm opacity-90">Confidential Interview</p>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                        {messages.map((msg, idx) => (
+                            <div key={idx} className={msg.type === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                                <div className={msg.type === 'user' ? 'max-w-md p-3 rounded-lg bg-blue-600 text-white' : msg.type === 'system' ? 'max-w-md p-3 rounded-lg bg-green-50 text-green-800 border border-green-200' : 'max-w-md p-3 rounded-lg bg-white text-gray-800 shadow'}>
+                                    {msg.text}
+                                </div>
+                            </div>
+                        ))}
+                        {isSubmitting && (
+                            <div className="flex justify-start">
+                                <div className="bg-white p-3 rounded-lg shadow">
+                                    <span className="text-gray-600">Submitting your responses...</span>
+                                </div>
+                            </div>
+                        )}
+                        <div ref={messagesEndRef} />
+                    </div>
+
+                    {!surveyComplete && question && (
+                        <div className="bg-white border-t p-4">
+                            {(question.type === 'consent' || question.type === 'choice') && (
+                                <div className="flex flex-wrap gap-2">
+                                    {question.options.map(option => (
+                                        <button
+                                            key={option}
+                                            onClick={() => handleResponse(option)}
+                                            disabled={isSubmitting}
+                                            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
+                                        >
+                                            {option}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            
+                            {question.type === 'scale' && (
+                                <div className="flex flex-wrap gap-2">
+                                    {question.scale.map(option => (
+                                        <button
+                                            key={option}
+                                            onClick={() => handleResponse(option)}
+                                            disabled={isSubmitting}
+                                            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
+                                        >
+                                            {option}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            
+                            {question.type === 'multiple' && (
+                                <div className="flex flex-wrap gap-2">
+                                    {question.options.map(option => (
+                                        <button
+                                            key={option}
+                                            onClick={() => handleResponse(option)}
+                                            disabled={isSubmitting}
+                                            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
+                                        >
+                                            {option}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            
+                            {(question.type === 'text' || question.type === 'email') && (
+                                <div className="flex gap-2">
+                                    <input
+                                        type={question.type === 'email' ? 'email' : 'text'}
+                                        value={userInput}
+                                        onChange={(e) => setUserInput(e.target.value)}
+                                        onKeyPress={(e) => e.key === 'Enter' && handleTextSubmit()}
+                                        placeholder={question.type === 'email' ? 'your.email@company.com' : 'Type your answer...'}
+                                        disabled={isSubmitting}
+                                        className="flex-1 px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-gray-100"
+                                    />
+                                    <button
+                                        onClick={handleTextSubmit}
+                                        disabled={isSubmitting}
+                                        className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
+                                    >
+                                        Send
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {surveyComplete && (
+                        <div className="bg-green-50 border-t border-green-200 p-6 text-center">
+                            <p className="text-2xl mb-2">🎉</p>
+                            <p className="text-lg font-semibold text-green-800 mb-2">Survey Complete!</p>
+                            <p className="text-sm text-green-700">Thank you for your valuable feedback. You can now close this window.</p>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        ReactDOM.render(<AIResearchChatbot />, document.getElementById('root'));
+    </script>
+</body>
+</html>
